@@ -369,6 +369,7 @@ NF_Tools の `NFPreviewSelector2` をNF_Suiteに統合し、待機方式を部�
 - `beforeQueued` は同期関数。snapshotはサーバーに問い合わせず、キャッシュ済みのライブラリから作る。外部でJSONを編集してReloadしないままQueueすると、snapshotは古い内容になる(バックエンドは最新のファイルで実行し、`snapshot_outdated` をログに出す)
 - 選択肢の一覧(PrimeVueのSelect)は `document.body` に出す。一覧を開いたままキャンバスを動かすと、一覧は元の位置に残る
 - 自前モーダルの z-index は 1000。同梱PrimeVueのオーバーレイ(1001〜)と本体のダイアログ(1101〜)がその上に出る。本体の確認ダイアログは `app.extensionManager.dialog.confirm` を使う(`core/comfy.ts` の `confirmDialog`)
+- フロントエンド1.61以降は、本体が登録したジョブの出力しかノードに表示しない(`onExecuted` も呼ばれない)。`api.queuePrompt` で投入した Generate / Continue / Independent Queue のジョブは、`core/comfy.ts` の `queuePrompt` で実行ストアの `registerJobOwner(promptId, activeWorkflow)` に登録している。ストアは `app.extensionManager._p._s.get('execution')`(piniaの内部)から取っている。1.61.13で確認。これがないと、Preview Selectorのギャラリーや下流のPreview Imageに画像が出ない
 - モーダルとサイドバーは外枠で `keydown` の伝播を止めている。本体のショートカット(windowのkeydownをバブリングで受ける)がグラフに作用しないようにするため
 - PrimeVue Listbox は、子のないオプショングループを見出しごと表示しない(`optionsListGroup`)。カテゴリーを折り畳めないので、エディタの一覧は自作の `TemplateList.vue` にした(2026-10-28。以前の Listbox の選択の同期の回避策 `resyncListSelection` も不要になり削除)。ノードのプルダウン(Select)は空のグループも見出しを表示するので、PrimeVue のまま `#optiongroup` スロットで開閉する
 - PrimeVue Select の `show` イベントは、開くアニメーションの後(`onOverlayAfterEnter`)にしか出ず、確実ではない。開いたときの処理は `before-show` で行う

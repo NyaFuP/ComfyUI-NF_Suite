@@ -3,7 +3,8 @@
  * Everything else talks to these helpers, so frontend API changes stay contained here.
  *
  * Non-public-ish APIs used here are listed in CLAUDE.md "既知のリスク":
- *   node.addDOMWidget, widget.hidden / widget.options.hidden, widget.serialize, widget.beforeQueued
+ *   node.addDOMWidget, widget.hidden / widget.options.hidden, widget.serialize, widget.beforeQueued,
+ *   the execution store's registerJobOwner (reached through app.extensionManager._p)
  */
 import type { ComfyExtension } from '@comfyorg/comfyui-frontend-types'
 import { api } from 'comfy/api'
@@ -175,19 +176,32 @@ export async function graphToPrompt(): Promise<GraphPrompt> {
   return { output: output as Record<string, unknown>, workflow }
 }
 
+type HostStores = {
+  _p?: { _s?: Map<string, unknown> }
+  workflow?: { activeWorkflow?: unknown }
+}
+
 /**
  * POST /prompt through the host API client (keeps auth headers and client_id).
  * Unlike app.queuePrompt this returns the prompt_id, but it does not run widgets'
- * beforeQueued hooks or register the job in the host's execution store.
+ * beforeQueued hooks.
  */
 export async function queuePrompt(
   data: GraphPrompt,
   partialExecutionTargets: string[]
 ): Promise<{ prompt_id: string }> {
+  const stores = app.extensionManager as unknown as HostStores | undefined
+  const workflow = stores?.workflow?.activeWorkflow
   const res = await api.queuePrompt(0, data as Parameters<typeof api.queuePrompt>[1], {
     partialExecutionTargets: partialExecutionTargets as never
   })
-  return { prompt_id: String(res.prompt_id) }
+  const promptId = String(res.prompt_id)
+  // Frontend 1.61+ shows node outputs only for jobs registered to the open workflow (non-public store API).
+  const execution = stores?._p?._s?.get('execution') as
+    | { registerJobOwner?: (promptId: string, workflow: unknown) => void }
+    | undefined
+  if (workflow) execution?.registerJobOwner?.(promptId, workflow)
+  return { prompt_id: promptId }
 }
 
 export function onApiEvent(type: string, listener: (detail: unknown) => void): () => void {
